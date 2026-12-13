@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% set active = 'namespaces' %}
+{% block title %}Milkyway | Namespaces{% endblock %}
+{% block content %}
+<div class="page ns-page">
+  <header class="page-header">
+    <div class="page-header-text">
+      <h1>Namespaces</h1>
+      <p class="subtitle">One memory space for each project, user, or workspace.</p>
+    </div>
+    <div class="page-header-actions">
+      <button type="button" class="btn-primary" data-open-ns-modal>+ New namespace</button>
+    </div>
+  </header>
+
+  <div class="ns-toolbar">
+    <input type="search" id="nsSearch" class="ns-search" placeholder="Search namespaces…" autocomplete="off">
+  </div>
+
+  <div class="panel ns-table-panel">
+    <table class="data-table ns-table" id="nsTable">
+      <thead>
+        <tr>
+          <th>Namespace</th>
+          <th>ID</th>
+          <th>Memories</th>
+          <th>Created</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ns in namespaces %}
+        <tr data-name="{{ ns.name|lower }}">
+          <td>
+            <a class="ns-name-link" href="{{ url_for('namespace_detail', id=ns.id) }}" data-full-reload>{{ ns.name }}</a>
+          </td>
+          <td><code class="mem-id">{{ ns.namespace_id or '—' }}</code></td>
+          <td>{{ ns.memory_count }}</td>
+          <td class="td-muted">{{ ns.created_at or '—' }}</td>
+          <td class="td-actions">
+            <a href="{{ url_for('edit_namespace', id=ns.id) }}" class="btn-icon" title="Edit" data-full-reload>
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </a>
+            <a href="{{ url_for('delete_namespace', id=ns.id) }}" class="btn-icon-danger" title="Delete" data-full-reload
+               onclick="return confirm('Delete namespace {{ ns.name }}?')">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </a>
+          </td>
+        </tr>
+        {% else %}
+        <tr class="ns-empty-row">
+          <td colspan="5">
+            <div class="empty-inline">
+              <p>No namespaces yet</p>
+              <button type="button" class="btn-secondary" data-open-ns-modal>New namespace</button>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="nsModal" aria-hidden="true">
+  <div class="modal-card" role="dialog" aria-labelledby="nsModalTitle">
+    <div class="modal-head">
+      <div>
+        <h2 id="nsModalTitle">New namespace</h2>
+        <p class="modal-sub">Create a space, then attach memories.</p>
+      </div>
+      <button type="button" class="modal-close" id="closeNsModal" aria-label="Close">×</button>
+    </div>
+    <form method="POST" action="{{ url_for('add_namespace') }}" class="modal-body" id="nsForm" data-full-reload>
+      <div class="form-group">
+        <label>Name</label>
+        <input type="text" name="name" required placeholder="e.g. user_123 or project:alpha" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Namespace ID</label>
+        <input type="text" name="namespace_id" value="{{ default_namespace_id }}" required>
+        <span class="field-hint">Format: ns_xxxx</span>
+      </div>
+      <div class="form-group">
+        <label class="check-label">
+          <input type="checkbox" name="create_memory" value="1" id="createMemToggle">
+          Create a new memory in this namespace
+        </label>
+      </div>
+      <div id="newMemFields" class="nested-fields" hidden>
+        <div class="form-group">
+          <label>Memory name</label>
+          <input type="text" name="new_memory_title" placeholder="Title">
+        </div>
+        <div class="form-group">
+          <label>Memory content</label>
+          <textarea name="new_memory_content" rows="3" placeholder="Optional"></textarea>
+        </div>
+      </div>
+      {% if memories %}
+      <div class="form-group">
+        <label>Group existing memories</label>
+        <div class="mem-pick-list">
+          {% for m in memories %}
+          <label class="mem-pick">
+            <input type="checkbox" name="group_memory_ids" value="{{ m.id }}">
+            <span>{{ m.title }}</span>
+            {% if m.memory_id %}<code class="mem-id">{{ m.memory_id }}</code>{% endif %}
+          </label>
+          {% endfor %}
+        </div>
+      </div>
+      {% endif %}
+      <div class="modal-actions">
+        <button type="button" class="btn-secondary" id="cancelNsModal">Cancel</button>
+        <button type="submit" class="btn-primary">Create namespace</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<style>
+  .ns-page { max-width: 960px; margin: 0 auto; }
+  .ns-toolbar { margin-bottom: 16px; }
+  .ns-search {
+    width: 100%; max-width: 320px; padding: 10px 14px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text); font-size: 0.9rem;
+  }
+  .ns-search:focus { outline: 2px solid var(--accent); border-color: transparent; }
+  .ns-name-link {
+    font-weight: 600; color: var(--text); text-decoration: none;
+  }
+  .ns-name-link:hover { color: var(--accent); text-decoration: underline; }
+  .ns-empty-row td { border-bottom: none; }
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.55);
+    display: none; align-items: center; justify-content: center; z-index: 2000; padding: 20px;
+  }
+  .modal-backdrop.open { display: flex !important; }
+  .modal-card {
+    width: 100%; max-width: 440px; background: var(--bg-elevated);
+    border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg);
+    max-height: 90vh; overflow: auto;
+  }
+  .modal-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 20px 0; }
+  .modal-head h2 { font-size: 1.1rem; font-weight: 650; margin: 0 0 4px; }
+  .modal-sub { font-size: 0.85rem; color: var(--text-muted); margin: 0; }
+  .modal-close { border: none; background: transparent; color: var(--text-muted); font-size: 1.4rem; cursor: pointer; }
+  .modal-body { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
+  .modal-body label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 6px; color: var(--text-secondary); }
+  .modal-body input[type="text"], .modal-body textarea {
+    width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg-muted); color: var(--text); font-size: 0.95rem;
+  }
+  .check-label { display: flex !important; align-items: center; gap: 8px; color: var(--text) !important; cursor: pointer; }
+  .nested-fields { padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-muted); display: flex; flex-direction: column; gap: 12px; }
+  .mem-pick-list { max-height: 160px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; padding: 6px; background: var(--bg-muted); }
+  .mem-pick { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; font-size: 0.85rem; cursor: pointer; }
+  .mem-pick:hover { background: var(--bg-hover); }
+  .mem-pick span { flex: 1; }
+  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+  .field-hint { display: block; font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
+  .btn-icon, .btn-icon-danger { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--text-muted); }
+  .btn-icon:hover { background: var(--bg-hover); color: var(--accent); }
+  .btn-icon-danger:hover { background: rgba(239,68,68,0.12); color: var(--danger); }
+  .td-actions { white-space: nowrap; text-align: right; }
+  .mem-id { font-size: 0.75rem; background: var(--bg-muted); padding: 2px 7px; border-radius: 6px; font-family: ui-monospace, monospace; color: var(--text-secondary); }
+</style>
+{% endblock %}

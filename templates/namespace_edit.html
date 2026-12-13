@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% set active = 'namespaces' %}
+{% block title %}Milkyway | Edit {{ ns.name }}{% endblock %}
+{% block content %}
+<div class="page ns-page">
+  <header class="page-header">
+    <div class="page-header-text">
+      <p class="crumb"><a href="{{ url_for('namespaces_page') }}" data-full-reload>Namespaces</a> / Edit</p>
+      <h1>Edit namespace</h1>
+    </div>
+  </header>
+  <section class="panel form-panel-center">
+    <div class="panel-body">
+      <form method="POST" action="{{ url_for('edit_namespace', id=ns.id) }}" class="stack-form" data-full-reload>
+        <div class="form-group">
+          <label>Name</label>
+          <input type="text" name="name" required value="{{ ns.name }}">
+        </div>
+        <div class="form-group">
+          <label>Namespace ID</label>
+          <input type="text" name="namespace_id" value="{{ ns.namespace_id or '' }}" placeholder="ns_xxxx">
+        </div>
+        <div class="form-group">
+          <label>Description</label>
+          <textarea name="description" rows="3">{{ ns.description or '' }}</textarea>
+        </div>
+        <div class="form-group">
+          <label>Type</label>
+          <select name="kind">
+            {% set k = ns.kind or 'general' %}
+            {% for opt in ['general', 'person', 'task', 'topic', 'project'] %}
+            <option value="{{ opt }}" {% if k == opt %}selected{% endif %}>{{ opt }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="btn-primary">Save changes</button>
+          <a href="{{ url_for('namespace_detail', id=ns.id) }}" class="btn-secondary" data-full-reload>Cancel</a>
+        </div>
+      </form>
+    </div>
+  </section>
+</div>
+<style>
+  .ns-page { max-width: 960px; margin: 0 auto; }
+  .form-panel-center { max-width: 480px; margin: 0 auto; }
+  .stack-form { display: flex; flex-direction: column; gap: 14px; padding: 8px 4px 16px; }
+  .stack-form label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 6px; color: var(--text-secondary); }
+  .stack-form input, .stack-form textarea, .stack-form select {
+    width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg-muted); color: var(--text); font-size: 0.95rem;
+  }
+  .form-actions { display: flex; gap: 10px; align-items: center; }
+  .crumb { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 6px; }
+  .crumb a { color: var(--text-secondary); text-decoration: none; }
+</style>
+{% endblock %}

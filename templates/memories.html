@@ -1,0 +1,302 @@
+{% extends "base.html" %}
+{% set active = 'memories' %}
+{% block title %}Milkyway | Memories{% endblock %}
+{% block content %}
+<div class="page mem-page">
+  <header class="page-header">
+    <div class="page-header-text">
+      <h1>Memories</h1>
+      <p class="subtitle">Create and manage shared memory entries</p>
+    </div>
+    <div class="page-header-actions">
+      <a href="{{ url_for('memories', view='add') }}" class="btn-primary {% if view == 'add' %}is-active{% endif %}">
+        Add memory
+      </a>
+      <a href="{{ url_for('memories', view='all') }}" class="btn-secondary {% if view != 'add' %}is-active{% endif %}">
+        All memories
+        <span class="count-pill">{{ memories|length }}</span>
+      </a>
+    </div>
+  </header>
+
+  {% if view == 'add' %}
+  <section class="panel mem-form-panel">
+    <div class="panel-header">
+      <h3>{% if edit_mem %}Edit memory{% else %}Add memory{% endif %}</h3>
+      <a href="{{ url_for('memories', view='all') }}" class="link-quiet">All memories</a>
+    </div>
+    <div class="panel-body">
+      <form method="POST"
+            action="{% if edit_mem %}{{ url_for('edit_memory', id=edit_mem.id) }}{% else %}{{ url_for('add_memory') }}{% endif %}"
+            class="stack-form mem-form"
+            id="memoryForm">
+        <div class="form-group">
+          <label>Memory name *</label>
+          <input type="text" name="title" id="memName" required
+                 placeholder="e.g. Prefer dark mode"
+                 value="{{ edit_mem.title if edit_mem else '' }}">
+        </div>
+        <div class="form-group">
+          <label>Memory ID *</label>
+          <input type="text" name="memory_id" id="memId" required
+                 placeholder="milk_xxxxxxxx"
+                 value="{{ edit_mem.memory_id if edit_mem and edit_mem.memory_id else default_memory_id }}">
+          <span class="field-hint">Format: milk_xxxxxxxx — must differ from the name</span>
+        </div>
+        <div class="form-group full">
+          <label>Import from URL</label>
+          <div class="url-fetch-row">
+            <input type="url" id="fetchUrl" placeholder="https://example.com/article" autocomplete="off">
+            <button type="button" class="btn-secondary" id="fetchUrlBtn">Fetch</button>
+          </div>
+          <p class="url-fetch-status" id="fetchUrlStatus"></p>
+        </div>
+        <div class="form-group full">
+          <label>Content</label>
+          <textarea name="content" id="memContent" rows="7" placeholder="Write the memory content, or fetch from a URL…">{% if edit_mem %}{{ edit_mem.content or '' }}{% endif %}</textarea>
+        </div>
+        <div class="form-row-2">
+          <div class="form-group">
+            <label>Source</label>
+            <select name="source_ai">
+              {% set src = edit_mem.source_ai if edit_mem else 'Manual' %}
+              {% for opt in ['Claude', 'Grok', 'GPT-4', 'Gemini', 'Manual'] %}
+              <option value="{{ opt }}" {% if src == opt %}selected{% endif %}>{{ opt }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Project</label>
+            <select name="project">
+              {% set proj = edit_mem.project if edit_mem else 'General' %}
+              {% for p in projects %}
+              <option value="{{ p.name }}" {% if proj == p.name %}selected{% endif %}>{{ p.name }}</option>
+              {% else %}
+              <option>General</option>
+              {% endfor %}
+            </select>
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Namespace</label>
+          <select name="namespace">
+            {% set nsv = (edit_mem.namespace if edit_mem and edit_mem.namespace else '') %}
+            {% for ns in namespaces %}
+            <option value="{{ ns.name }}" {% if nsv == ns.name %}selected{% endif %}>{{ ns.name }}{% if ns.namespace_id %} ({{ ns.namespace_id }}){% endif %}</option>
+            {% else %}
+            <option value="General">General</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="form-actions full">
+          <button type="submit" class="btn-primary">{% if edit_mem %}Save changes{% else %}Save memory{% endif %}</button>
+          <a href="{{ url_for('memories', view='all') }}" class="btn-secondary">Cancel</a>
+        </div>
+        <p class="form-error" id="nameIdError" hidden>Memory name and memory ID cannot be the same.</p>
+      </form>
+    </div>
+  </section>
+
+  {% else %}
+  <section class="panel">
+    <div class="panel-header">
+      <h3>All memories</h3>
+      <span class="muted">{{ memories|length }} total</span>
+    </div>
+    <div class="panel-body">
+      {% if memories %}
+      <div class="memory-table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>ID</th>
+              <th>Namespace</th>
+              <th>Source</th>
+              <th>Created</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for mem in memories %}
+            <tr>
+              <td>
+                <div class="td-title">{{ mem.title }}</div>
+                {% if mem.content %}<div class="td-sub">{{ mem.content[:80] }}{% if mem.content|length > 80 %}…{% endif %}</div>{% endif %}
+              </td>
+              <td><code class="mem-id">{{ mem.memory_id or '—' }}</code></td>
+              <td>{{ mem.namespace or '—' }}</td>
+              <td><span class="chip">{{ mem.source_ai or '—' }}</span></td>
+              <td class="td-muted">{{ mem.created_at }}</td>
+              <td class="td-actions">
+                <a href="{{ url_for('memories', edit=mem.id) }}" class="btn-icon" title="Edit" data-full-reload>
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                </a>
+                <a href="{{ url_for('delete_memory', id=mem.id) }}" class="btn-icon-danger" title="Delete" data-full-reload
+                   onclick="return confirm('Delete this memory?')">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </a>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+      <div class="empty-state">
+        <p>No memories yet</p>
+        <a href="{{ url_for('memories', view='add') }}" class="btn-primary" style="margin-top:16px">Add memory</a>
+      </div>
+      {% endif %}
+    </div>
+  </section>
+  {% endif %}
+</div>
+
+<style>
+  .mem-page { max-width: 960px; margin: 0 auto; }
+  .page-header { display:flex; align-items:flex-start; justify-content:space-between; gap:16px; flex-wrap:wrap; margin-bottom:24px; }
+  .page-header h1 { font-size:1.5rem; font-weight:650; letter-spacing:-0.03em; }
+  .page-header .subtitle { color:var(--text-secondary); font-size:0.9rem; margin-top:4px; }
+  .page-header-actions { display:flex; flex-wrap:wrap; gap:8px; }
+  .page-header-actions .btn-primary,
+  .page-header-actions .btn-secondary {
+    display:inline-flex; align-items:center; gap:8px; text-decoration:none;
+    padding:9px 14px; border-radius:10px; font-size:0.875rem; font-weight:500;
+  }
+  .page-header-actions .btn-secondary {
+    background:var(--bg-elevated); border:1px solid var(--border); color:var(--text);
+  }
+  .page-header-actions .btn-secondary:hover,
+  .page-header-actions .btn-secondary.is-active { border-color:var(--accent); color:var(--accent); }
+  .count-pill {
+    background:var(--accent-soft); color:var(--accent); font-size:0.72rem;
+    padding:2px 7px; border-radius:999px; font-weight:600;
+  }
+  .mem-form-panel {
+    max-width: 520px;
+    margin: 0 auto;
+  }
+  .mem-form {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding: 8px 4px 12px;
+  }
+  .mem-form .form-group { margin: 0; }
+  .mem-form .form-group.full { grid-column: auto; }
+  .mem-form .form-group label {
+    display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 6px; color: var(--text-secondary);
+  }
+  .mem-form input, .mem-form textarea, .mem-form select {
+    width: 100%; padding: 11px 12px; border-radius: 10px; border: 1px solid var(--border);
+    background: var(--bg-muted); color: var(--text); font-size: 0.95rem;
+  }
+  .mem-form input:focus, .mem-form textarea:focus, .mem-form select:focus {
+    outline: 2px solid var(--accent); border-color: transparent;
+  }
+  .mem-form .form-row-2 {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+  }
+  @media (max-width: 560px) {
+    .mem-form .form-row-2 { grid-template-columns: 1fr; }
+  }
+  .field-hint { display:block; font-size:0.75rem; color:var(--text-muted); margin-top:4px; }
+  .form-error { color:var(--danger); font-size:0.875rem; margin-top:8px; }
+  .form-actions { display:flex; gap:10px; align-items:center; }
+  .link-quiet { font-size:0.85rem; color:var(--text-muted); text-decoration:none; }
+  .link-quiet:hover { color:var(--accent); }
+  .mem-id {
+    font-size:0.75rem; background:var(--bg-muted); padding:2px 7px; border-radius:6px;
+    color:var(--text-secondary); font-family:ui-monospace,monospace;
+  }
+  .data-table { width:100%; border-collapse:collapse; font-size:0.9rem; }
+  .data-table th {
+    text-align:left; font-size:0.72rem; font-weight:600; text-transform:uppercase;
+    letter-spacing:0.04em; color:var(--text-muted); padding:10px 12px; border-bottom:1px solid var(--border);
+  }
+  .data-table td { padding:14px 12px; border-bottom:1px solid var(--border); vertical-align:top; }
+  .data-table tr:hover td { background:var(--bg-hover); }
+  .td-title { font-weight:600; }
+  .td-sub { font-size:0.8rem; color:var(--text-muted); margin-top:2px; }
+  .td-muted { color:var(--text-muted); font-size:0.8rem; white-space:nowrap; }
+  .td-actions { white-space:nowrap; text-align:right; }
+  .btn-icon, .btn-icon-danger {
+    display:inline-grid; place-items:center; width:30px; height:30px; border-radius:8px; color:var(--text-muted);
+  }
+  .btn-icon:hover { background:var(--bg-hover); color:var(--accent); }
+  .btn-icon-danger:hover { background:rgba(239,68,68,0.12); color:var(--danger); }
+  .memory-table-wrap { overflow-x:auto; }
+  .empty-state { text-align:center; padding:48px 20px; color:var(--text-muted); }
+  .empty-state p { font-weight:600; color:var(--text); margin-bottom:4px; }
+  .url-fetch-row { display:flex; gap:8px; }
+  .url-fetch-row input { flex:1; }
+  .url-fetch-row .btn-secondary {
+    white-space:nowrap; padding:0 14px; border-radius:10px; border:1px solid var(--border);
+    background:var(--bg-elevated); color:var(--text); font-size:0.85rem; cursor:pointer;
+  }
+  .url-fetch-status { font-size:0.8rem; color:var(--text-muted); margin-top:6px; min-height:1.2em; }
+  .url-fetch-status.is-error { color:var(--danger); }
+  .url-fetch-status.is-ok { color:var(--success); }
+</style>
+<script>
+(function() {
+  const form = document.getElementById('memoryForm');
+  if (!form) return;
+  const nameEl = document.getElementById('memName');
+  const idEl = document.getElementById('memId');
+  const err = document.getElementById('nameIdError');
+  function check() {
+    const same = nameEl.value.trim().toLowerCase() === idEl.value.trim().toLowerCase() && nameEl.value.trim() !== '';
+    err.hidden = !same;
+    return !same;
+  }
+  nameEl.addEventListener('input', check);
+  idEl.addEventListener('input', check);
+  form.addEventListener('submit', function(e) {
+    if (!check()) { e.preventDefault(); err.hidden = false; }
+  });
+
+  const fetchBtn = document.getElementById('fetchUrlBtn');
+  const fetchInput = document.getElementById('fetchUrl');
+  const fetchStatus = document.getElementById('fetchUrlStatus');
+  const contentEl = document.getElementById('memContent');
+  if (fetchBtn && fetchInput && contentEl) {
+    fetchBtn.addEventListener('click', async function() {
+      const url = (fetchInput.value || '').trim();
+      if (!url) {
+        fetchStatus.textContent = 'Enter a URL first.';
+        fetchStatus.className = 'url-fetch-status is-error';
+        return;
+      }
+      fetchBtn.disabled = true;
+      fetchStatus.textContent = 'Fetching…';
+      fetchStatus.className = 'url-fetch-status';
+      try {
+        const res = await fetch('/api/fetch-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ url: url })
+        });
+        const data = await res.json();
+        if (!data.ok) {
+          fetchStatus.textContent = data.error || 'Fetch failed';
+          fetchStatus.className = 'url-fetch-status is-error';
+        } else {
+          contentEl.value = data.content || '';
+          if (data.title && nameEl && !nameEl.value.trim()) nameEl.value = data.title.slice(0, 120);
+          fetchStatus.textContent = 'Loaded ' + (data.chars || 0) + ' characters.';
+          fetchStatus.className = 'url-fetch-status is-ok';
+        }
+      } catch (err) {
+        fetchStatus.textContent = 'Network error';
+        fetchStatus.className = 'url-fetch-status is-error';
+      }
+      fetchBtn.disabled = false;
+    });
+  }
+})();
+</script>
+{% endblock %}
