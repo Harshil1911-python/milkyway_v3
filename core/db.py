@@ -117,6 +117,7 @@ def init_app_tables(conn: sqlite3.Connection | None = None):
                 name TEXT NOT NULL,
                 kind TEXT DEFAULT 'general',
                 description TEXT,
+                user_id INTEGER,
                 created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                 updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
             );
@@ -162,11 +163,13 @@ def init_app_tables(conn: sqlite3.Connection | None = None):
         except Exception:
             pass
 
-        # namespaces.namespace_id migration
+        # namespaces.namespace_id + user_id migration
         try:
             ns_cols = {r[1] for r in conn.execute("PRAGMA table_info(namespaces)").fetchall()}
             if "namespace_id" not in ns_cols:
                 conn.execute("ALTER TABLE namespaces ADD COLUMN namespace_id TEXT")
+            if "user_id" not in ns_cols:
+                conn.execute("ALTER TABLE namespaces ADD COLUMN user_id INTEGER")
             rows = conn.execute("SELECT id FROM namespaces WHERE namespace_id IS NULL OR namespace_id = ''").fetchall()
             import secrets as _sec
             for r in rows:

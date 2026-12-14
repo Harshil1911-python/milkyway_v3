@@ -2,19 +2,62 @@
 {% set active = 'namespaces' %}
 {% block title %}Milkyway | Namespaces{% endblock %}
 {% block content %}
-<div class="page ns-page">
+<div class="page ns-list-page">
   <header class="page-header">
     <div class="page-header-text">
       <h1>Namespaces</h1>
-      <p class="subtitle">One memory space for each project, user, or workspace.</p>
+      <p class="subtitle">Manage your memory environments.</p>
     </div>
     <div class="page-header-actions">
-      <button type="button" class="btn-primary" data-open-ns-modal>+ New namespace</button>
+      <a href="{{ url_for('add_namespace') }}" class="btn-primary" data-full-reload>+ New namespace</a>
     </div>
   </header>
 
+  <div class="ns-stats">
+    <div class="ns-stat-card">
+      <div class="ns-stat-icon">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 6.5A2.5 2.5 0 0 1 6.5 4H10l2 2h5.5A2.5 2.5 0 0 1 20 8.5v9A2.5 2.5 0 0 1 17.5 20h-11A2.5 2.5 0 0 1 4 17.5v-11z"/>
+          <path d="M8 12h8M8 15h5"/>
+        </svg>
+      </div>
+      <div>
+        <div class="ns-stat-label">Total Namespaces</div>
+        <div class="ns-stat-value">{{ '%02d'|format(total_namespaces or namespaces|length) }}</div>
+      </div>
+    </div>
+    <div class="ns-stat-card">
+      <div class="ns-stat-icon">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v18"/>
+          <path d="M5 8c0-1.7 3.1-3 7-3s7 1.3 7 3-3.1 3-7 3-7-1.3-7-3z"/>
+          <path d="M5 8v8c0 1.7 3.1 3 7 3s7-1.3 7-3V8"/>
+        </svg>
+      </div>
+      <div>
+        <div class="ns-stat-label">Total Memories</div>
+        <div class="ns-stat-value">{{ '{:,}'.format(total_memories or 0) }}</div>
+      </div>
+    </div>
+    <div class="ns-stat-card">
+      <div class="ns-stat-icon">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="8"/>
+          <path d="M12 8v4l2.5 1.5"/>
+        </svg>
+      </div>
+      <div>
+        <div class="ns-stat-label">Active Today</div>
+        <div class="ns-stat-value">{{ '%02d'|format(active_today or 0) }}</div>
+      </div>
+    </div>
+  </div>
+
   <div class="ns-toolbar">
-    <input type="search" id="nsSearch" class="ns-search" placeholder="Search namespaces…" autocomplete="off">
+    <div class="ns-search-wrap">
+      <svg class="ns-search-icon" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M21 21l-4.3-4.3"/></svg>
+      <input type="search" id="nsSearch" class="ns-search" placeholder="Search Namespaces" autocomplete="off">
+    </div>
   </div>
 
   <div class="panel ns-table-panel">
@@ -24,27 +67,51 @@
           <th>Namespace</th>
           <th>ID</th>
           <th>Memories</th>
-          <th>Created</th>
-          <th></th>
+          <th>Last Updated</th>
+          <th>Actions</th>
         </tr>
       </thead>
       <tbody>
         {% for ns in namespaces %}
-        <tr data-name="{{ ns.name|lower }}">
+        <tr data-search="{{ (ns.name or '')|lower }} {{ (ns.description or '')|lower }} {{ (ns.namespace_id or '')|lower }} {{ (ns.search_memories or '')|lower }}">
           <td>
-            <a class="ns-name-link" href="{{ url_for('namespace_detail', id=ns.id) }}" data-full-reload>{{ ns.name }}</a>
+            <a class="ns-row-main" href="{{ url_for('namespace_detail', id=ns.id) }}" data-full-reload>
+              <span class="ns-folder" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 7.5A2.5 2.5 0 0 1 6.5 5H10l1.8 1.8H17.5A2.5 2.5 0 0 1 20 9.3v7.2A2.5 2.5 0 0 1 17.5 19h-11A2.5 2.5 0 0 1 4 16.5v-9z"/>
+                </svg>
+              </span>
+              <span>
+                <span class="ns-row-name">{{ ns.name }}</span>
+                {% if ns.description %}<span class="ns-row-desc">{{ ns.description }}</span>{% endif %}
+              </span>
+            </a>
           </td>
-          <td><code class="mem-id">{{ ns.namespace_id or '—' }}</code></td>
+          <td>
+            <span class="ns-id-pill">
+              <code>{{ ns.namespace_id or '—' }}</code>
+              {% if ns.namespace_id %}
+              <button type="button" class="ns-id-copy" data-copy="{{ ns.namespace_id }}" title="Copy">
+                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+              </button>
+              {% endif %}
+            </span>
+          </td>
           <td>{{ ns.memory_count }}</td>
-          <td class="td-muted">{{ ns.created_at or '—' }}</td>
+          <td class="td-muted">{{ (ns.updated_at or ns.created_at)|time_ago }}</td>
           <td class="td-actions">
-            <a href="{{ url_for('edit_namespace', id=ns.id) }}" class="btn-icon" title="Edit" data-full-reload>
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            </a>
-            <a href="{{ url_for('delete_namespace', id=ns.id) }}" class="btn-icon-danger" title="Delete" data-full-reload
-               onclick="return confirm('Delete namespace {{ ns.name }}?')">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            </a>
+            <div class="ns-actions-menu">
+              <a href="{{ url_for('namespace_detail', id=ns.id) }}" class="btn-icon" title="Open" data-full-reload>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+              </a>
+              <a href="{{ url_for('edit_namespace', id=ns.id) }}" class="btn-icon" title="Edit" data-full-reload>
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+              </a>
+              <a href="{{ url_for('delete_namespace', id=ns.id) }}" class="btn-icon-danger" title="Delete" data-full-reload
+                 onclick="return confirm('Delete namespace {{ ns.name }}?')">
+                <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+              </a>
+            </div>
           </td>
         </tr>
         {% else %}
@@ -52,7 +119,7 @@
           <td colspan="5">
             <div class="empty-inline">
               <p>No namespaces yet</p>
-              <button type="button" class="btn-secondary" data-open-ns-modal>New namespace</button>
+              <a href="{{ url_for('add_namespace') }}" class="btn-secondary" data-full-reload>New namespace</a>
             </div>
           </td>
         </tr>
@@ -62,108 +129,86 @@
   </div>
 </div>
 
-<div class="modal-backdrop" id="nsModal" aria-hidden="true">
-  <div class="modal-card" role="dialog" aria-labelledby="nsModalTitle">
-    <div class="modal-head">
-      <div>
-        <h2 id="nsModalTitle">New namespace</h2>
-        <p class="modal-sub">Create a space, then attach memories.</p>
-      </div>
-      <button type="button" class="modal-close" id="closeNsModal" aria-label="Close">×</button>
-    </div>
-    <form method="POST" action="{{ url_for('add_namespace') }}" class="modal-body" id="nsForm" data-full-reload>
-      <div class="form-group">
-        <label>Name</label>
-        <input type="text" name="name" required placeholder="e.g. user_123 or project:alpha" autocomplete="off">
-      </div>
-      <div class="form-group">
-        <label>Namespace ID</label>
-        <input type="text" name="namespace_id" value="{{ default_namespace_id }}" required>
-        <span class="field-hint">Format: ns_xxxx</span>
-      </div>
-      <div class="form-group">
-        <label class="check-label">
-          <input type="checkbox" name="create_memory" value="1" id="createMemToggle">
-          Create a new memory in this namespace
-        </label>
-      </div>
-      <div id="newMemFields" class="nested-fields" hidden>
-        <div class="form-group">
-          <label>Memory name</label>
-          <input type="text" name="new_memory_title" placeholder="Title">
-        </div>
-        <div class="form-group">
-          <label>Memory content</label>
-          <textarea name="new_memory_content" rows="3" placeholder="Optional"></textarea>
-        </div>
-      </div>
-      {% if memories %}
-      <div class="form-group">
-        <label>Group existing memories</label>
-        <div class="mem-pick-list">
-          {% for m in memories %}
-          <label class="mem-pick">
-            <input type="checkbox" name="group_memory_ids" value="{{ m.id }}">
-            <span>{{ m.title }}</span>
-            {% if m.memory_id %}<code class="mem-id">{{ m.memory_id }}</code>{% endif %}
-          </label>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-      <div class="modal-actions">
-        <button type="button" class="btn-secondary" id="cancelNsModal">Cancel</button>
-        <button type="submit" class="btn-primary">Create namespace</button>
-      </div>
-    </form>
-  </div>
-</div>
-
 <style>
-  .ns-page { max-width: 960px; margin: 0 auto; }
-  .ns-toolbar { margin-bottom: 16px; }
+  .ns-list-page { max-width: 1100px; margin: 0 auto; }
+  .ns-stats {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin: 6px 0 18px;
+  }
+  @media (max-width: 720px) { .ns-stats { grid-template-columns: 1fr; } }
+  .ns-stat-card {
+    display: flex; gap: 14px; align-items: center;
+    padding: 16px 18px; border-radius: 14px;
+    border: 1px solid var(--border); background: var(--bg-elevated, var(--bg));
+  }
+  .ns-stat-icon {
+    width: 40px; height: 40px; border-radius: 11px; display: grid; place-items: center;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: color-mix(in srgb, var(--text) 55%, transparent);
+  }
+  .ns-stat-label { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 2px; }
+  .ns-stat-value { font-size: 1.45rem; font-weight: 700; letter-spacing: -0.02em; }
+  .ns-toolbar { margin-bottom: 14px; }
+  .ns-search-wrap { position: relative; max-width: 420px; }
+  .ns-search-icon { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); color: var(--text-muted); pointer-events: none; }
   .ns-search {
-    width: 100%; max-width: 320px; padding: 10px 14px; border-radius: 10px;
-    border: 1px solid var(--border); background: var(--bg-elevated); color: var(--text); font-size: 0.9rem;
+    width: 100%; padding: 10px 12px 10px 36px; border-radius: 999px;
+    border: 1px solid var(--border); background: var(--bg-muted); color: var(--text); font-size: 0.92rem;
   }
-  .ns-search:focus { outline: 2px solid var(--accent); border-color: transparent; }
-  .ns-name-link {
-    font-weight: 600; color: var(--text); text-decoration: none;
+  .ns-search:focus {
+    outline: none;
+    border-color: color-mix(in srgb, var(--text) 25%, var(--border));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--text) 6%, transparent);
   }
-  .ns-name-link:hover { color: var(--accent); text-decoration: underline; }
-  .ns-empty-row td { border-bottom: none; }
-  .modal-backdrop {
-    position: fixed; inset: 0; background: rgba(0,0,0,0.55);
-    display: none; align-items: center; justify-content: center; z-index: 2000; padding: 20px;
+  .ns-row-main {
+    display: flex; gap: 12px; align-items: flex-start; text-decoration: none; color: inherit;
   }
-  .modal-backdrop.open { display: flex !important; }
-  .modal-card {
-    width: 100%; max-width: 440px; background: var(--bg-elevated);
-    border: 1px solid var(--border); border-radius: 14px; box-shadow: var(--shadow-lg);
-    max-height: 90vh; overflow: auto;
+  .ns-folder {
+    width: 34px; height: 34px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0;
+    background: color-mix(in srgb, var(--text) 6%, transparent);
+    color: color-mix(in srgb, var(--text) 50%, transparent);
   }
-  .modal-head { display: flex; justify-content: space-between; align-items: flex-start; padding: 20px 20px 0; }
-  .modal-head h2 { font-size: 1.1rem; font-weight: 650; margin: 0 0 4px; }
-  .modal-sub { font-size: 0.85rem; color: var(--text-muted); margin: 0; }
-  .modal-close { border: none; background: transparent; color: var(--text-muted); font-size: 1.4rem; cursor: pointer; }
-  .modal-body { padding: 16px 20px 20px; display: flex; flex-direction: column; gap: 14px; }
-  .modal-body label { display: block; font-size: 0.85rem; font-weight: 500; margin-bottom: 6px; color: var(--text-secondary); }
-  .modal-body input[type="text"], .modal-body textarea {
-    width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--border);
-    background: var(--bg-muted); color: var(--text); font-size: 0.95rem;
+  .ns-row-name { display: block; font-weight: 650; color: var(--text); }
+  .ns-row-desc { display: block; font-size: 0.8rem; color: var(--text-muted); margin-top: 2px; }
+  .ns-id-pill {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 4px 8px; border-radius: 8px; background: var(--bg-muted);
   }
-  .check-label { display: flex !important; align-items: center; gap: 8px; color: var(--text) !important; cursor: pointer; }
-  .nested-fields { padding: 12px; border-radius: 10px; border: 1px solid var(--border); background: var(--bg-muted); display: flex; flex-direction: column; gap: 12px; }
-  .mem-pick-list { max-height: 160px; overflow: auto; border: 1px solid var(--border); border-radius: 10px; padding: 6px; background: var(--bg-muted); }
-  .mem-pick { display: flex; align-items: center; gap: 8px; padding: 8px; border-radius: 8px; font-size: 0.85rem; cursor: pointer; }
-  .mem-pick:hover { background: var(--bg-hover); }
-  .mem-pick span { flex: 1; }
-  .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
-  .field-hint { display: block; font-size: 0.75rem; color: var(--text-muted); margin-top: 4px; }
-  .btn-icon, .btn-icon-danger { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--text-muted); }
-  .btn-icon:hover { background: var(--bg-hover); color: var(--accent); }
-  .btn-icon-danger:hover { background: rgba(239,68,68,0.12); color: var(--danger); }
-  .td-actions { white-space: nowrap; text-align: right; }
-  .mem-id { font-size: 0.75rem; background: var(--bg-muted); padding: 2px 7px; border-radius: 6px; font-family: ui-monospace, monospace; color: var(--text-secondary); }
+  .ns-id-pill code { font-size: 0.78rem; font-family: ui-monospace, monospace; color: var(--text-secondary); }
+  .ns-id-copy {
+    border: 0; background: transparent; color: var(--text-muted); cursor: pointer; padding: 0; display: grid;
+  }
+  .ns-id-copy:hover { color: var(--text); }
+  .td-muted { color: var(--text-muted); font-size: 0.85rem; white-space: nowrap; }
+  .td-actions { text-align: right; }
+  .ns-actions-menu { display: inline-flex; gap: 2px; }
+  .btn-icon, .btn-icon-danger {
+    display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 8px; color: var(--text-muted);
+  }
+  .btn-icon:hover { background: color-mix(in srgb, var(--text) 6%, transparent); color: var(--text); }
+  .btn-icon-danger:hover { background: color-mix(in srgb, #ef4444 12%, transparent); color: #ef4444; }
+  .empty-inline { padding: 36px; text-align: center; color: var(--text-muted); }
+  .empty-inline p { margin-bottom: 12px; font-weight: 600; color: var(--text); }
 </style>
+<script>
+(function () {
+  var input = document.getElementById('nsSearch');
+  var table = document.getElementById('nsTable');
+  if (!input || !table) return;
+  input.addEventListener('input', function () {
+    var q = (input.value || '').trim().toLowerCase();
+    table.querySelectorAll('tbody tr[data-search]').forEach(function (row) {
+      var hay = row.getAttribute('data-search') || '';
+      row.style.display = (!q || hay.indexOf(q) !== -1) ? '' : 'none';
+    });
+  });
+  document.querySelectorAll('.ns-id-copy').forEach(function (btn) {
+    btn.addEventListener('click', function (e) {
+      e.preventDefault();
+      e.stopPropagation();
+      var val = btn.getAttribute('data-copy') || '';
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(val);
+    });
+  });
+})();
+</script>
 {% endblock %}
