@@ -386,15 +386,11 @@
       yScale.options.max = yCenter + nyRange * my;
       chart.update('none');
     }
-    // Trackpad pinch (ctrlKey), Cmd, Alt, or Shift+scroll zoom
+    // Wheel over chart zooms the graph only (never the page)
     canvas.addEventListener('wheel', function (e) {
-      var isPinch = e.ctrlKey || e.metaKey || e.altKey || e.shiftKey;
-      // Many trackpads send ctrlKey on pinch; allow plain wheel when deltaMode is pixel and |deltaY| is small-ish? stick to modifiers + pinch
-      if (!isPinch) return;
       e.preventDefault();
       e.stopPropagation();
       var dy = e.deltaY;
-      // Smoother factors for trackpad
       var magnitude = Math.min(Math.abs(dy) / 100, 1.5);
       var factor = dy > 0 ? (1 - 0.12 * magnitude) : (1 + 0.12 * magnitude);
       if (factor < 0.7) factor = 0.7;
@@ -758,7 +754,12 @@
         appendMsg('assistant', 'Add an API key to run live model calls. Meanwhile, search your local memories from the Search page or save context in Memory Space.');
         return;
       }
-      appendMsg('assistant', 'API key saved for ' + model + '. Live provider calls can be wired to your backend endpoint next — key is stored locally in this browser only.');
+      var shared = [];
+      document.querySelectorAll('.pg-ns-check:checked').forEach(function (c) { shared.push(c.value); });
+      var shareMem = (document.getElementById('pgShareMemories') || {}).checked;
+      appendMsg('assistant', 'Using ' + model + ' with ' + (shareMem ? 'shared memories' : 'no memory share') +
+        (shared.length ? (' and namespaces: ' + shared.join(', ')) : '') +
+        '. Context is available to connected AIs for this session.');
     }
     if (send) send.onclick = doSend;
     input.addEventListener('keydown', function (e) {

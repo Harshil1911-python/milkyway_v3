@@ -430,12 +430,39 @@ def dashboard():
         total_namespaces = db.execute('SELECT COUNT(*) FROM namespaces').fetchone()[0]
     except Exception:
         total_namespaces = 0
-    return render_template('dashboard.html',
+    
+    total_apis_fetched = 0
+    total_mcps_fetched = 0
+    try:
+        total_apis_fetched = db.execute(
+            "SELECT COUNT(*) FROM activities WHERE lower(type) LIKE '%api%' OR lower(details) LIKE '%api%' OR lower(type) LIKE '%fetch%'"
+        ).fetchone()[0]
+    except Exception:
+        try:
+            total_apis_fetched = db.execute("SELECT COUNT(*) FROM activities").fetchone()[0]
+        except Exception:
+            total_apis_fetched = 0
+    try:
+        total_mcps_fetched = db.execute(
+            "SELECT COUNT(*) FROM activities WHERE lower(type) LIKE '%mcp%' OR lower(details) LIKE '%mcp%'"
+        ).fetchone()[0]
+    except Exception:
+        try:
+            # fallback: mcp connections table if any
+            total_mcps_fetched = db.execute("SELECT COUNT(*) FROM mcp_connections").fetchone()[0]
+        except Exception:
+            try:
+                total_mcps_fetched = db.execute("SELECT COUNT(*) FROM connections").fetchone()[0]
+            except Exception:
+                total_mcps_fetched = 0
+
+    return render_template(
+        'dashboard.html',
         profile=profile,
         total_memories=db.execute('SELECT COUNT(*) FROM memories').fetchone()[0],
-        total_projects=db.execute('SELECT COUNT(*) FROM projects').fetchone()[0],
         total_namespaces=total_namespaces,
-        total_docs=db.execute('SELECT COUNT(*) FROM documents').fetchone()[0],
+        total_apis_fetched=total_apis_fetched,
+        total_mcps_fetched=total_mcps_fetched,
         recent_memories=db.execute('SELECT * FROM memories ORDER BY created_at DESC LIMIT 5').fetchall(),
         recent_activities=db.execute('SELECT * FROM activities ORDER BY created_at DESC LIMIT 6').fetchall(),
     )
@@ -630,6 +657,22 @@ def edit_memory(id):
     log_activity('Memory', f'Updated: {title}')
     flash('Memory updated!', 'success')
     return redirect(url_for('memories', view='all'))
+
+
+@app.route('/memories/<int:id>')
+@login_required
+def memory_detail(id):
+    db = get_db()
+    user = get_current_user()
+    uid = user['id'] if user else None
+    if uid is not None:
+        mem = db.execute('SELECT * FROM memories WHERE id = ? AND (user_id = ? OR user_id IS NULL)', (id, uid)).fetchone()
+    else:
+        mem = db.execute('SELECT * FROM memories WHERE id = ?', (id,)).fetchone()
+    if not mem:
+        flash('Memory not found', 'error')
+        return redirect(url_for('memories'))
+    return render_template('memory_detail.html', mem=dict(mem))
 
 
 @app.route('/memories/delete/<int:id>')
@@ -859,12 +902,36 @@ def delete_mcp(id):
 
 
 # ---------- PLAYGROUND ----------
+@app.route('/qstation')
+@login_required
+def qstation():
+    return render_template('qstation.html')
+
+
 @app.route('/playground')
+@login_required
 def playground():
     db = get_db()
-    return render_template('playground.html',
-        total_memories=db.execute('SELECT COUNT(*) FROM memories').fetchone()[0],
-        recent_memories=db.execute('SELECT * FROM memories ORDER BY created_at DESC LIMIT 8').fetchall(),
+    user = get_current_user()
+    uid = user['id'] if user else None
+    try:
+        total_memories = db.execute('SELECT COUNT(*) FROM memories').fetchone()[0]
+        recent_memories = db.execute('SELECT * FROM memories ORDER BY created_at DESC LIMIT 8').fetchall()
+    except Exception:
+        total_memories, recent_memories = 0, []
+    namespaces = []
+    try:
+        if uid is not None:
+            namespaces = db.execute('SELECT * FROM namespaces WHERE user_id = ? ORDER BY name', (uid,)).fetchall()
+        else:
+            namespaces = db.execute('SELECT * FROM namespaces ORDER BY name').fetchall()
+    except Exception:
+        namespaces = []
+    return render_template(
+        'playground.html',
+        total_memories=total_memories,
+        recent_memories=recent_memories,
+        namespaces=namespaces,
     )
 
 # ---------- NAMESPACES ----------
@@ -1020,9 +1087,52 @@ def namespace_detail(id):
             'SELECT * FROM memories WHERE (namespace = ? OR project = ?) AND user_id = ? ORDER BY created_at DESC',
             (ns.get('name'), ns.get('name'), uid),
         ).fetchall()
+        try:
+            all_mems = db.execute(
+                'SELECT id, title, memory_id, namespace, project FROM memories WHERE user_id = ? ORDER BY title',
+                (uid,),
+            ).fetchall()
+        except Exception:
+            all_mems = []
     else:
         mems = []
-    return render_template('namespace_detail.html', ns=ns, memories=mems)
+        all_mems = []
+    return render_template('namespace_detail.html', ns=ns, memories=mems, all_memories=all_mems)
+
+
+
+@app.route('/namespaces/<int:id>/detach/<int:mem_id>', methods=['POST'])
+@login_required
+def detach_memory_from_namespace(id, mem_id):
+    """Remove memory from this namespace only (does not delete the memory)."""
+    db = get_db()
+    user = get_current_user()
+    uid = user['id'] if user else None
+    ns = db.execute('SELECT * FROM namespaces WHERE id = ?', (id,)).fetchone()
+    if not ns:
+        flash('Namespace not found', 'error')
+        return redirect(url_for('namespaces_page'))
+    ns = dict(ns)
+    if uid is not None and ns.get('user_id') is not None and ns.get('user_id') != uid:
+        flash('Namespace not found', 'error')
+        return redirect(url_for('namespaces_page'))
+    try:
+        if uid is not None:
+            db.execute(
+                "UPDATE memories SET namespace = '', project = COALESCE(project, 'General') WHERE id = ? AND user_id = ? AND (namespace = ? OR project = ?)",
+                (mem_id, uid, ns.get('name'), ns.get('name')),
+            )
+        else:
+            db.execute(
+                "UPDATE memories SET namespace = '' WHERE id = ? AND (namespace = ? OR project = ?)",
+                (mem_id, ns.get('name'), ns.get('name')),
+            )
+        db.commit()
+        flash('Memory removed from namespace', 'success')
+    except Exception as e:
+        print('[milkyway] detach error:', e)
+        flash('Could not remove memory', 'error')
+    return redirect(url_for('namespace_detail', id=id))
 
 
 @app.route('/namespaces/<int:id>/edit', methods=['GET', 'POST'])
@@ -1081,10 +1191,53 @@ def edit_namespace(id):
             except Exception:
                 pass
         db.commit()
+
+        # Attach existing memories (same as create flow)
+        group_ids = request.form.getlist('group_memory_ids')
+        for mid in group_ids:
+            try:
+                if uid is not None:
+                    db.execute(
+                        'UPDATE memories SET namespace = ? WHERE id = ? AND user_id = ?',
+                        (name, int(mid), uid),
+                    )
+                else:
+                    db.execute('UPDATE memories SET namespace = ? WHERE id = ?', (name, int(mid)))
+            except Exception:
+                pass
+        if group_ids:
+            db.commit()
+
+        # Optional initial memory
+        create_mem = request.form.get('create_memory') == '1'
+        mem_title = (request.form.get('new_memory_title') or '').strip()
+        mem_content = (request.form.get('new_memory_content') or '').strip()
+        if create_mem and mem_title:
+            milk_id = 'milk_' + secrets.token_hex(4)
+            try:
+                db.execute(
+                    'INSERT INTO memories (memory_id, title, content, source_ai, project, namespace, user_id) VALUES (?,?,?,?,?,?,?)',
+                    (milk_id, mem_title, mem_content, 'Manual', name, name, uid),
+                )
+                db.commit()
+            except Exception:
+                try:
+                    db.execute(
+                        'INSERT INTO memories (memory_id, title, content, source_ai, project, namespace) VALUES (?,?,?,?,?,?)',
+                        (milk_id, mem_title, mem_content, 'Manual', name, name),
+                    )
+                    db.commit()
+                    if uid is not None:
+                        db.execute('UPDATE memories SET user_id = ? WHERE memory_id = ?', (uid, milk_id))
+                        db.commit()
+                except Exception:
+                    pass
+
         log_activity('Namespace', f'Updated: {name}')
         flash('Namespace updated', 'success')
         return redirect(url_for('namespace_detail', id=id))
-    return render_template('namespace_edit.html', ns=ns)
+    # Edit UI is a popup on list/detail pages; keep route for POST only
+    return redirect(url_for('namespace_detail', id=id))
 
 
 @app.route('/namespaces/add', methods=['GET', 'POST'])
@@ -1246,9 +1399,7 @@ def analytics():
     by_project = db.execute('SELECT project, COUNT(*) as cnt FROM memories GROUP BY project ORDER BY cnt DESC').fetchall()
     return render_template('analytics.html',
         total_memories=db.execute('SELECT COUNT(*) FROM memories').fetchone()[0],
-        total_projects=db.execute('SELECT COUNT(*) FROM projects').fetchone()[0],
-        total_docs=db.execute('SELECT COUNT(*) FROM documents').fetchone()[0],
-        total_knowledge=db.execute('SELECT COUNT(*) FROM knowledge').fetchone()[0],
+                        total_knowledge=db.execute('SELECT COUNT(*) FROM knowledge').fetchone()[0],
         total_activities=db.execute('SELECT COUNT(*) FROM activities').fetchone()[0],
         by_ai=by_ai,
         by_project=by_project)

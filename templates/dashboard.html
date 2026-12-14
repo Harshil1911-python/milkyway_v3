@@ -25,8 +25,8 @@
     </div>
     <div class="stat-card">
       <div class="stat-body">
-        <p class="stat-label">Projects</p>
-        <p class="stat-value">{{ total_projects }}</p>
+        <p class="stat-label">APIs fetched</p>
+        <p class="stat-value">{{ total_apis_fetched }}</p>
       </div>
     </div>
     <div class="stat-card">
@@ -37,8 +37,8 @@
     </div>
     <div class="stat-card">
       <div class="stat-body">
-        <p class="stat-label">Documents</p>
-        <p class="stat-value">{{ total_docs }}</p>
+        <p class="stat-label">MCPs fetched</p>
+        <p class="stat-value">{{ total_mcps_fetched }}</p>
       </div>
     </div>
   </div>
@@ -103,4 +103,21 @@
     </section>
   </div>
 </div>
+
+<style>
+  /* Dashboard: square cards, no rounded corners */
+  .dash-page .stat-card,
+  .dash-page .panel,
+  .dash-page .chart-card,
+  .dash-page .welcome-card {
+    border-radius: 0 !important;
+  }
+  .dash-page .stat-card .stat-icon,
+  .dash-page .chart-wrap { border-radius: 0; overflow: hidden; }
+  .dash-page canvas { border-radius: 0; }
+  .dash-page .chart-card-head,
+  .dash-page .panel-header {
+    border-radius: 0 !important;
+  }
+</style>
 {% endblock %}

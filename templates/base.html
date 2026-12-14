@@ -48,7 +48,7 @@
                 <span class="nav-label">Dashboard</span>
             </a>
             <a href="/namespaces" data-full-reload class="nav-item {% if active=='namespaces' %}active{% endif %}" title="Namespaces">
-                <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span>
+                <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2L2 7l10 5 10-5-10-5z"/><path d="M2 17l10 5 10-5"/><path d="M2 12l10 5 10-5"/></svg></span>
                 <span class="nav-label">Namespaces</span>
             </a>
             <a href="/memories" class="nav-item {% if active=='memories' %}active{% endif %}" title="Memories">
@@ -59,21 +59,9 @@
                 <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span>
                 <span class="nav-label">Playground</span>
             </a>
-            <a href="/projects" class="nav-item {% if active=='projects' %}active{% endif %}" title="Projects">
-                <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg></span>
-                <span class="nav-label">Projects</span>
-            </a>
-            <a href="/documents" class="nav-item {% if active=='documents' %}active{% endif %}" title="Documents">
-                <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg></span>
-                <span class="nav-label">Documents</span>
-            </a>
-            <a href="/knowledge" class="nav-item {% if active=='knowledge' %}active{% endif %}" title="Knowledge">
-                <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg></span>
-                <span class="nav-label">Knowledge Base</span>
-            </a>
-            <a href="/search" class="nav-item {% if active=='search' %}active{% endif %}" title="Search">
-                <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg></span>
-                <span class="nav-label">Search</span>
+            <a href="/qstation" class="nav-item {% if active=='qstation' %}active{% endif %}" title="Q. Station">
+                <span class="nav-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></span>
+                <span class="nav-label">Q. Station</span>
             </a>
 
             <div class="nav-section-label">Connections</div>
@@ -136,9 +124,11 @@
         <div id="page-root">
             {% with messages = get_flashed_messages(with_categories=true) %}
               {% if messages %}
+                <div class="toast-stack" id="toastStack" aria-live="polite">
                 {% for category, message in messages %}
-                  <div class="flash {{ category }}">{{ message }}</div>
+                  <div class="toast toast-{{ category }}">{{ message }}</div>
                 {% endfor %}
+                </div>
               {% endif %}
             {% endwith %}
             {% block content %}{% endblock %}
@@ -216,6 +206,89 @@
 
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" defer></script>
 <script src="{{ url_for('static', filename='app.js') }}" defer></script>
+
+<script>
+(function(){
+  var stack = document.getElementById('toastStack');
+  if (!stack) return;
+  stack.querySelectorAll('.toast').forEach(function(t){
+    setTimeout(function(){
+      t.classList.add('toast-out');
+      setTimeout(function(){ t.remove(); }, 280);
+    }, 3200);
+  });
+})();
+</script>
+
+<!-- Global delete confirmation -->
+<div class="del-backdrop" id="globalDeleteModal" hidden aria-hidden="true">
+  <div class="del-box" role="dialog" aria-modal="true">
+    <h2 id="delModalTitle">Confirm delete</h2>
+    <p id="delModalBody" class="del-body"></p>
+    <div class="del-actions">
+      <button type="button" class="btn-secondary" id="delCancel">Cancel</button>
+      <button type="button" class="btn-primary del-confirm-btn" id="delConfirm">Delete</button>
+    </div>
+  </div>
+</div>
+<style>
+  .del-backdrop {
+    position: fixed; inset: 0; z-index: 3000; background: rgba(0,0,0,0.65);
+    display: flex; align-items: center; justify-content: center; padding: 24px;
+  }
+  .del-backdrop[hidden] { display: none !important; }
+  .del-box {
+    width: 100%; max-width: 420px; background: #1a0a0a; border: 1px solid #ef4444;
+    border-radius: 0; padding: 22px 24px; box-shadow: 0 20px 50px rgba(239,68,68,0.2);
+  }
+  .del-box h2 { margin: 0 0 10px; font-size: 1rem; font-weight: 700; color: #fca5a5; letter-spacing: 0.02em; }
+  .del-body {
+    margin: 0 0 18px; font-size: 0.9rem; color: #fecaca; line-height: 1.45;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-word;
+  }
+  .del-actions { display: flex; justify-content: flex-end; gap: 10px; }
+  .del-confirm-btn { background: #ef4444 !important; border-color: #ef4444 !important; border-radius: 0; }
+  .del-confirm-btn:hover { background: #dc2626 !important; }
+  .del-actions .btn-secondary { border-radius: 0; }
+</style>
+<script>
+(function(){
+  var modal = document.getElementById('globalDeleteModal');
+  var body = document.getElementById('delModalBody');
+  var title = document.getElementById('delModalTitle');
+  var cancel = document.getElementById('delCancel');
+  var confirmBtn = document.getElementById('delConfirm');
+  var pendingHref = null;
+  function openDel(msg, href) {
+    body.textContent = msg;
+    title.textContent = 'Confirm delete';
+    pendingHref = href;
+    modal.hidden = false;
+    modal.setAttribute('aria-hidden', 'false');
+  }
+  function closeDel() {
+    modal.hidden = true;
+    modal.setAttribute('aria-hidden', 'true');
+    pendingHref = null;
+  }
+  cancel.addEventListener('click', closeDel);
+  modal.addEventListener('click', function(e){ if (e.target === modal) closeDel(); });
+  confirmBtn.addEventListener('click', function(){
+    if (pendingHref) window.location.href = pendingHref;
+    closeDel();
+  });
+  document.addEventListener('click', function(e){
+    var a = e.target.closest('a[data-delete-confirm], button[data-delete-confirm]');
+    if (!a) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var msg = a.getAttribute('data-delete-confirm') || 'DELETE ITEM FROM DATABASE';
+    var href = a.getAttribute('href') || a.getAttribute('data-href');
+    if (href) openDel(msg, href);
+  }, true);
+})();
+</script>
+
 </body>
 </html>
 
